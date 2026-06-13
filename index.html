@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Тренажёр слов</title>
+<style>
+  :root {
+    --bg: #14171c;
+    --card: #1f2530;
+    --card-border: #2c3340;
+    --accent: #f5a623;
+    --accent-dim: #8a6018;
+    --text: #e7e9ee;
+    --muted: #8b94a5;
+    --good: #4ade80;
+    --bad: #f87171;
+    --good-bg: rgba(74,222,128,0.12);
+    --bad-bg: rgba(248,113,113,0.12);
+    --listen: #60a5fa;
+    --listen-bg: rgba(96,165,250,0.14);
+  }
+  * { box-sizing: border-box; }
+  html,body { margin:0; padding:0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+    display:flex;
+    justify-content:center;
+    padding: 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    display:flex;
+    flex-direction:column;
+    gap: 14px;
+  }
+  header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin:0;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+  header h1 span { color: var(--accent); }
+
+  .dir-toggle {
+    display:flex;
+    align-items:center;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 999px;
+    padding: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor:pointer;
+    user-select:none;
+    gap: 4px;
+  }
+  .dir-toggle .seg {
+    padding: 6px 12px;
+    border-radius: 999px;
+    color: var(--muted);
+    transition: all .15s ease;
+  }
+  .dir-toggle .seg.active {
+    background: var(--accent);
+    color: #1a1305;
+  }
+
+  .progress-wrap {
+    width:100%;
+    height: 6px;
+    background: var(--card);
+    border-radius: 999px;
+    overflow:hidden;
+    border: 1px solid var(--card-border);
+  }
+  .progress-fill {
+    height:100%;
+    width:0%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    transition: width .25s ease;
+  }
+
+  .stats {
+    display:flex;
+    justify-content:space-between;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .stats b { color: var(--text); }
+  .stats .score-good { color: var(--good); }
+  .stats .score-bad { color: var(--bad); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 28px 20px;
+    text-align:center;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: 14px;
+    min-height: 150px;
+    justify-content:center;
+  }
+  .prompt-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .prompt-text {
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .speak-btn {
+    background: none;
+    border: 1px solid var(--card-border);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 0.95rem;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    transition: border-color .15s, transform .1s;
+  }
+  .speak-btn:active { transform: scale(0.96); }
+  .speak-btn:hover { border-color: var(--accent); }
+
+  .feedback {
+    min-height: 52px;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    transition: opacity .15s;
+    opacity:0;
+  }
+  .feedback.show { opacity:1; }
+  .feedback.good { background: var(--good-bg); color: var(--good); }
+  .feedback.bad { background: var(--bad-bg); color: var(--bad); }
+
+  /* Auto-listen toggle */
+  .auto-toggle {
+    width:100%;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 16px;
+    padding: 16px 14px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    transition: border-color .15s, background .2s, transform .1s;
+  }
+  .auto-toggle:active { transform: scale(0.98); }
+  .auto-toggle .dot {
+    width:12px; height:12px; border-radius:50%;
+    background: var(--muted);
+    flex-shrink:0;
+  }
+  .auto-toggle.on {
+    border-color: var(--accent);
+  }
+  .auto-toggle.on .dot {
+    background: var(--accent);
+  }
+  .auto-toggle.listening {
+    border-color: var(--listen);
+    background: var(--listen-bg);
+    color: var(--listen);
+  }
+  .auto-toggle.listening .dot {
+    background: var(--listen);
+    animation: pulse 1.1s infinite;
+  }
+  .auto-toggle.speaking {
+    border-color: var(--accent);
+    background: rgba(245,166,35,0.12);
+  }
+  .auto-toggle.speaking .dot {
+    background: var(--accent);
+    animation: pulse 0.9s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+    70% { box-shadow: 0 0 0 10px transparent; opacity: 0.4; }
+    100% { box-shadow: 0 0 0 0 transparent; opacity: 1; }
+  }
+
+  .input-row {
+    display:flex;
+    gap:10px;
+  }
+  .input-row input {
+    flex:1;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 1.05rem;
+    outline:none;
+  }
+  .input-row input:focus {
+    border-color: var(--accent);
+  }
+  .input-row button {
+    background: var(--accent);
+    color: #1a1305;
+    border: none;
+    border-radius: 12px;
+    padding: 0 22px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor:pointer;
+    transition: transform .1s, opacity .15s;
+  }
+  .input-row button:active { transform: scale(0.96); }
+  .input-row button:disabled { opacity: .5; }
+
+  .controls-row {
+    display:flex;
+    gap:10px;
+  }
+  .controls-row button {
+    flex:1;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor:pointer;
+    transition: border-color .15s, transform .1s, background .15s;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+  }
+  .controls-row button:active { transform: scale(0.97); }
+  .controls-row button:hover { border-color: var(--accent); }
+
+  .hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-align:center;
+    line-height:1.5;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    opacity:0;
+    transition: opacity .25s;
+    pointer-events:none;
+    max-width: 90%;
+    text-align:center;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 360px) {
+    .prompt-text { font-size: 1.7rem; }
+    .controls-row button { font-size: 0.8rem; padding: 10px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Тренажёр <span>слов</span></h1>
+    <div class="dir-toggle" id="dir-toggle">
+      <div class="seg" id="seg-en2ru">EN → RU</div>
+      <div class="seg" id="seg-ru2en">RU → EN</div>
+    </div>
+  </header>
+
+  <div class="progress-wrap"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <div class="stats">
+    <span>Слово <b id="stat-pos">1</b> / <b id="stat-total">1566</b></span>
+    <span><span class="score-good" id="stat-correct">0</span> / <span class="score-bad" id="stat-wrong">0</span></span>
+  </div>
+
+  <div class="card">
+    <div class="prompt-label" id="prompt-label">English word</div>
+    <div class="prompt-text" id="prompt-text">word</div>
+    <button class="speak-btn" id="speak-btn">🔊 Повторить произношение</button>
+  </div>
+
+  <div class="feedback" id="feedback"></div>
+
+  <button class="auto-toggle" id="auto-toggle">
+    <span class="dot"></span>
+    <span id="auto-toggle-label">🎙️ Автослушание: ВЫКЛ</span>
+  </button>
+
+  <div class="input-row">
+    <input id="answer-input" type="text" placeholder="Введите перевод..." autocomplete="off" autocapitalize="off" />
+    <button id="submit-btn">OK</button>
+  </div>
+
+  <div class="controls-row">
+    <button id="skip-btn">⏭ Дальше</button>
+    <button id="restart-btn">🔀 Заново</button>
+  </div>
+
+  <div class="hint" id="hint">
+    Включи «Автослушание» — приложение само скажет слово, послушает твой ответ и при правильном переводе само перейдёт к следующему. Микрофон спросит разрешение один раз — разреши.
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const VOCAB = [{"en": "the", "ru": "определённый артикль"}, {"en": "be", "ru": "быть"}, {"en": "to", "ru": "частица «to» (перед инфинитивом)"}, {"en": "of", "ru": "предлог «из», «от», «о»"}, {"en": "and", "ru": "и"}, {"en": "a", "ru": "неопределённый артикль"}, {"en": "in", "ru": "в"}, {"en": "that", "ru": "что, тот"}, {"en": "have", "ru": "иметь"}, {"en": "I", "ru": "я"}, {"en": "it", "ru": "оно, это"}, {"en": "for", "ru": "для, ради"}, {"en": "not", "ru": "не"}, {"en": "on", "ru": "на"}, {"en": "with", "ru": "с"}, {"en": "he", "ru": "он"}, {"en": "as", "ru": "как, поскольку"}, {"en": "you", "ru": "ты, вы"}, {"en": "do", "ru": "делать"}, {"en": "at", "ru": "у, в, на"}, {"en": "this", "ru": "этот"}, {"en": "but", "ru": "но"}, {"en": "his", "ru": "его"}, {"en": "by", "ru": "к, мимо, посредством"}, {"en": "from", "ru": "из, от"}, {"en": "they", "ru": "они"}, {"en": "we", "ru": "мы"}, {"en": "say", "ru": "говорить"}, {"en": "her", "ru": "её"}, {"en": "she", "ru": "она"}, {"en": "or", "ru": "или"}, {"en": "an", "ru": "неопределённый артикль (перед гласными)"}, {"en": "will", "ru": "будет (будущее время)"}, {"en": "my", "ru": "мой"}, {"en": "one", "ru": "один"}, {"en": "all", "ru": "все, всё"}, {"en": "there", "ru": "там"}, {"en": "their", "ru": "их"}, {"en": "what", "ru": "что"}, {"en": "up", "ru": "вверх"}, {"en": "out", "ru": "вне, наружу"}, {"en": "if", "ru": "если"}, {"en": "about", "ru": "о, около"}, {"en": "who", "ru": "кто"}, {"en": "get", "ru": "получать"}, {"en": "which", "ru": "который"}, {"en": "go", "ru": "идти"}, {"en": "me", "ru": "мне, меня"}, {"en": "when", "ru": "когда"}, {"en": "make", "ru": "делать, создавать"}, {"en": "can", "ru": "мочь"}, {"en": "like", "ru": "нравиться, как"}, {"en": "time", "ru": "время"}, {"en": "no", "ru": "нет"}, {"en": "just", "ru": "только, просто"}, {"en": "him", "ru": "его, ему"}, {"en": "know", "ru": "знать"}, {"en": "take", "ru": "брать"}, {"en": "people", "ru": "люди"}, {"en": "year", "ru": "год"}, {"en": "your", "ru": "твой, ваш"}, {"en": "good", "ru": "хороший"}, {"en": "some", "ru": "некоторые, несколько"}, {"en": "could", "ru": "мог (прошедшее от can)"}, {"en": "them", "ru": "их, им"}, {"en": "see", "ru": "видеть"}, {"en": "other", "ru": "другой"}, {"en": "than", "ru": "чем"}, {"en": "then", "ru": "тогда"}, {"en": "first", "ru": "первый"}, {"en": "look", "ru": "смотреть"}, {"en": "only", "ru": "только"}, {"en": "new", "ru": "новый"}, {"en": "way", "ru": "путь, способ"}, {"en": "find", "ru": "находить"}, {"en": "because", "ru": "потому что"}, {"en": "two", "ru": "два"}, {"en": "how", "ru": "как"}, {"en": "our", "ru": "наш"}, {"en": "work", "ru": "работа"}, {"en": "well", "ru": "хорошо"}, {"en": "even", "ru": "даже"}, {"en": "want", "ru": "хотеть"}, {"en": "any", "ru": "любой"}, {"en": "these", "ru": "эти"}, {"en": "give", "ru": "давать"}, {"en": "day", "ru": "день"}, {"en": "most", "ru": "самый, большинство"}, {"en": "us", "ru": "нас, нам"}, {"en": "such", "ru": "такой"}, {"en": "man", "ru": "мужчина"}, {"en": "think", "ru": "думать"}, {"en": "great", "ru": "великий, отличный"}, {"en": "still", "ru": "всё ещё"}, {"en": "own", "ru": "собственный"}, {"en": "life", "ru": "жизнь"}, {"en": "child", "ru": "ребёнок"}, {"en": "world", "ru": "мир"}, {"en": "school", "ru": "школа"}, {"en": "family", "ru": "семья"}, {"en": "house", "ru": "дом"}, {"en": "water", "ru": "вода"}, {"en": "food", "ru": "еда"}, {"en": "mother", "ru": "мать"}, {"en": "father", "ru": "отец"}, {"en": "friend", "ru": "друг"}, {"en": "city", "ru": "город"}, {"en": "country", "ru": "страна"}, {"en": "money", "ru": "деньги"}, {"en": "morning", "ru": "утро"}, {"en": "night", "ru": "ночь"}, {"en": "week", "ru": "неделя"}, {"en": "month", "ru": "месяц"}, {"en": "place", "ru": "место"}, {"en": "thing", "ru": "вещь"}, {"en": "hand", "ru": "рука"}, {"en": "eye", "ru": "глаз"}, {"en": "foot", "ru": "стопа"}, {"en": "head", "ru": "голова"}, {"en": "heart", "ru": "сердце"}, {"en": "face", "ru": "лицо"}, {"en": "door", "ru": "дверь"}, {"en": "window", "ru": "окно"}, {"en": "table", "ru": "стол"}, {"en": "chair", "ru": "стул"}, {"en": "bed", "ru": "кровать"}, {"en": "car", "ru": "машина"}, {"en": "bus", "ru": "автобус"}, {"en": "train", "ru": "поезд"}, {"en": "plane", "ru": "самолёт"}, {"en": "bike", "ru": "велосипед"}, {"en": "road", "ru": "дорога"}, {"en": "street", "ru": "улица"}, {"en": "park", "ru": "парк"}, {"en": "shop", "ru": "магазин"}, {"en": "market", "ru": "рынок"}, {"en": "hospital", "ru": "больница"}, {"en": "bank", "ru": "банк"}, {"en": "hotel", "ru": "отель"}, {"en": "restaurant", "ru": "ресторан"}, {"en": "café", "ru": "кафе"}, {"en": "bar", "ru": "бар"}, {"en": "store", "ru": "магазин (крупный)"}, {"en": "supermarket", "ru": "супермаркет"}, {"en": "mall", "ru": "торговый центр"}, {"en": "cinema", "ru": "кинотеатр"}, {"en": "theatre", "ru": "театр"}, {"en": "museum", "ru": "музей"}, {"en": "library", "ru": "библиотека"}, {"en": "airport", "ru": "аэропорт"}, {"en": "station", "ru": "станция"}, {"en": "taxi", "ru": "такси"}, {"en": "subway", "ru": "метро"}, {"en": "bridge", "ru": "мост"}, {"en": "tunnel", "ru": "туннель"}, {"en": "building", "ru": "здание"}, {"en": "office", "ru": "офис"}, {"en": "factory", "ru": "фабрика"}, {"en": "farm", "ru": "ферма"}, {"en": "garden", "ru": "сад"}, {"en": "forest", "ru": "лес"}, {"en": "river", "ru": "река"}, {"en": "lake", "ru": "озеро"}, {"en": "sea", "ru": "море"}, {"en": "mountain", "ru": "гора"}, {"en": "hill", "ru": "холм"}, {"en": "beach", "ru": "пляж"}, {"en": "sand", "ru": "песок"}, {"en": "sky", "ru": "небо"}, {"en": "sun", "ru": "солнце"}, {"en": "moon", "ru": "луна"}, {"en": "star", "ru": "звезда"}, {"en": "cloud", "ru": "облако"}, {"en": "rain", "ru": "дождь"}, {"en": "snow", "ru": "снег"}, {"en": "wind", "ru": "ветер"}, {"en": "fire", "ru": "огонь"}, {"en": "light", "ru": "свет"}, {"en": "dark", "ru": "темнота"}, {"en": "cold", "ru": "холод"}, {"en": "hot", "ru": "жара"}, {"en": "warm", "ru": "тепло"}, {"en": "cool", "ru": "прохлада"}, {"en": "wet", "ru": "сырость"}, {"en": "dry", "ru": "сухость"}, {"en": "hard", "ru": "твёрдость"}, {"en": "soft", "ru": "мягкость"}, {"en": "heavy", "ru": "тяжесть"}, {"en": "slow", "ru": "медленный"}, {"en": "fast", "ru": "быстрый"}, {"en": "big", "ru": "большой"}, {"en": "small", "ru": "маленький"}, {"en": "long", "ru": "длинный"}, {"en": "short", "ru": "короткий"}, {"en": "high", "ru": "высокий"}, {"en": "low", "ru": "низкий"}, {"en": "wide", "ru": "широкий"}, {"en": "narrow", "ru": "узкий"}, {"en": "thick", "ru": "толстый"}, {"en": "thin", "ru": "тонкий"}, {"en": "strong", "ru": "сильный"}, {"en": "weak", "ru": "слабый"}, {"en": "young", "ru": "молодой"}, {"en": "old", "ru": "старый"}, {"en": "old-fashioned", "ru": "старомодный"}, {"en": "modern", "ru": "современный"}, {"en": "simple", "ru": "простой"}, {"en": "complex", "ru": "сложный"}, {"en": "easy", "ru": "лёгкий"}, {"en": "difficult", "ru": "трудный"}, {"en": "possible", "ru": "возможный"}, {"en": "impossible", "ru": "невозможный"}, {"en": "true", "ru": "верный, истинный"}, {"en": "false", "ru": "ложный"}, {"en": "right", "ru": "правильный"}, {"en": "wrong", "ru": "неправильный"}, {"en": "clear", "ru": "ясный"}, {"en": "vague", "ru": "неясный, расплывчатый"}, {"en": "clean", "ru": "чистый"}, {"en": "dirty", "ru": "грязный"}, {"en": "safe", "ru": "безопасный"}, {"en": "dangerous", "ru": "опасный"}, {"en": "broken", "ru": "сломанный"}, {"en": "whole", "ru": "целый"}, {"en": "full", "ru": "полный"}, {"en": "empty", "ru": "пустой"}, {"en": "open", "ru": "открытый"}, {"en": "closed", "ru": "закрытый"}, {"en": "ready", "ru": "готовый"}, {"en": "busy", "ru": "занятой"}, {"en": "free", "ru": "свободный"}, {"en": "available", "ru": "доступный"}, {"en": "unavailable", "ru": "недоступный"}, {"en": "necessary", "ru": "необходимый"}, {"en": "unnecessary", "ru": "ненужный"}, {"en": "important", "ru": "важный"}, {"en": "unimportant", "ru": "неважный"}, {"en": "useful", "ru": "полезный"}, {"en": "useless", "ru": "бесполезный"}, {"en": "successful", "ru": "успешный"}, {"en": "unsuccessful", "ru": "неуспешный"}, {"en": "happy", "ru": "счастливый"}, {"en": "sad", "ru": "грустный"}, {"en": "glad", "ru": "радостный"}, {"en": "sorry", "ru": "сожалеющий"}, {"en": "excited", "ru": "взволнованный"}, {"en": "bored", "ru": "скучающий"}, {"en": "tired", "ru": "уставший"}, {"en": "energetic", "ru": "энергичный"}, {"en": "calm", "ru": "спокойный"}, {"en": "nervous", "ru": "нервный"}, {"en": "brave", "ru": "смелый"}, {"en": "afraid", "ru": "испуганный"}, {"en": "proud", "ru": "гордый"}, {"en": "humble", "ru": "скромный"}, {"en": "honest", "ru": "честный"}, {"en": "dishonest", "ru": "нечестный"}, {"en": "kind", "ru": "добрый"}, {"en": "cruel", "ru": "жестокий"}, {"en": "polite", "ru": "вежливый"}, {"en": "rude", "ru": "грубый"}, {"en": "friendly", "ru": "дружелюбный"}, {"en": "hostile", "ru": "враждебный"}, {"en": "generous", "ru": "щедрый"}, {"en": "selfish", "ru": "эгоистичный"}, {"en": "patient", "ru": "терпеливый"}, {"en": "impatient", "ru": "нетерпеливый"}, {"en": "careful", "ru": "внимательный"}, {"en": "careless", "ru": "неосторожный"}, {"en": "serious", "ru": "серьёзный"}, {"en": "funny", "ru": "смешной"}, {"en": "strange", "ru": "странный"}, {"en": "normal", "ru": "нормальный"}, {"en": "unusual", "ru": "необычный"}, {"en": "familiar", "ru": "знакомый"}, {"en": "similar", "ru": "похожий"}, {"en": "different", "ru": "разный"}, {"en": "same", "ru": "тот же"}, {"en": "local", "ru": "местный"}, {"en": "foreign", "ru": "иностранный"}, {"en": "national", "ru": "национальный"}, {"en": "international", "ru": "международный"}, {"en": "global", "ru": "глобальный"}, {"en": "regional", "ru": "региональный"}, {"en": "urban", "ru": "городской"}, {"en": "rural", "ru": "сельский"}, {"en": "urbanization", "ru": "урбанизация"}, {"en": "population", "ru": "население"}, {"en": "citizen", "ru": "гражданин"}, {"en": "resident", "ru": "житель"}, {"en": "immigrant", "ru": "иммигрант"}, {"en": "refugee", "ru": "беженец"}, {"en": "tourist", "ru": "турист"}, {"en": "visitor", "ru": "посетитель"}, {"en": "guest", "ru": "гость"}, {"en": "host", "ru": "хозяин, ведущий"}, {"en": "neighbour", "ru": "сосед"}, {"en": "colleague", "ru": "коллега"}, {"en": "boss", "ru": "начальник"}, {"en": "employee", "ru": "сотрудник"}, {"en": "employer", "ru": "работодатель"}, {"en": "worker", "ru": "рабочий"}, {"en": "specialist", "ru": "специалист"}, {"en": "expert", "ru": "эксперт"}, {"en": "professional", "ru": "профессионал"}, {"en": "amateur", "ru": "любитель"}, {"en": "beginner", "ru": "новичок"}, {"en": "student", "ru": "студент"}, {"en": "pupil", "ru": "ученик"}, {"en": "teacher", "ru": "учитель"}, {"en": "professor", "ru": "профессор"}, {"en": "doctor", "ru": "врач, доктор"}, {"en": "nurse", "ru": "медсестра"}, {"en": "lawyer", "ru": "адвокат"}, {"en": "judge", "ru": "судья"}, {"en": "police officer", "ru": "полицейский"}, {"en": "soldier", "ru": "солдат"}, {"en": "officer", "ru": "офицер"}, {"en": "pilot", "ru": "пилот"}, {"en": "driver", "ru": "водитель"}, {"en": "mechanic", "ru": "механик"}, {"en": "engineer", "ru": "инженер"}, {"en": "architect", "ru": "архитектор"}, {"en": "builder", "ru": "строитель"}, {"en": "farmer", "ru": "фермер"}, {"en": "gardener", "ru": "садовник"}, {"en": "chef", "ru": "повар"}, {"en": "waiter", "ru": "официант"}, {"en": "cashier", "ru": "кассир"}, {"en": "salesperson", "ru": "продавец"}, {"en": "manager", "ru": "менеджер"}, {"en": "director", "ru": "директор"}, {"en": "president", "ru": "президент"}, {"en": "politician", "ru": "политик"}, {"en": "journalist", "ru": "журналист"}, {"en": "writer", "ru": "писатель"}, {"en": "artist", "ru": "художник"}, {"en": "musician", "ru": "музыкант"}, {"en": "actor", "ru": "актёр"}, {"en": "singer", "ru": "певец"}, {"en": "dancer", "ru": "танцор"}, {"en": "athlete", "ru": "спортсмен"}, {"en": "coach", "ru": "тренер"}, {"en": "referee", "ru": "судья (в спорте)"}, {"en": "captain", "ru": "капитан"}, {"en": "sailor", "ru": "моряк"}, {"en": "passenger", "ru": "пассажир"}, {"en": "pedestrian", "ru": "пешеход"}, {"en": "cyclist", "ru": "велосипедист"}, {"en": "motorist", "ru": "автомобилист"}, {"en": "customer", "ru": "клиент"}, {"en": "client", "ru": "клиент (в услугах)"}, {"en": "consumer", "ru": "потребитель"}, {"en": "producer", "ru": "производитель"}, {"en": "supplier", "ru": "поставщик"}, {"en": "distributor", "ru": "дистрибьютор"}, {"en": "retailer", "ru": "розничный продавец"}, {"en": "wholesaler", "ru": "оптовый продавец"}, {"en": "manufacturer", "ru": "производитель (товаров)"}, {"en": "entrepreneur", "ru": "предприниматель"}, {"en": "investor", "ru": "инвестор"}, {"en": "borrower", "ru": "заёмщик"}, {"en": "lender", "ru": "кредитор"}, {"en": "buyer", "ru": "покупатель (оптом)"}, {"en": "seller", "ru": "продавец"}, {"en": "trader", "ru": "трейдер, торговец"}, {"en": "merchant", "ru": "торговец"}, {"en": "businessman", "ru": "бизнесмен"}, {"en": "ceo", "ru": "генеральный директор"}, {"en": "executive", "ru": "руководитель"}, {"en": "assistant", "ru": "помощник"}, {"en": "secretary", "ru": "секретарь"}, {"en": "receptionist", "ru": "администратор (на ресепшене)"}, {"en": "technician", "ru": "техник"}, {"en": "action", "ru": "действие"}, {"en": "activity", "ru": "деятельность"}, {"en": "adventure", "ru": "приключение"}, {"en": "agreement", "ru": "соглашение"}, {"en": "analysis", "ru": "анализ"}, {"en": "anger", "ru": "гнев"}, {"en": "answer", "ru": "ответ"}, {"en": "apology", "ru": "извинение"}, {"en": "application", "ru": "заявление, приложение"}, {"en": "approach", "ru": "подход"}, {"en": "area", "ru": "область, район"}, {"en": "argument", "ru": "аргумент, спор"}, {"en": "arrival", "ru": "прибытие"}, {"en": "art", "ru": "искусство"}, {"en": "article", "ru": "статья"}, {"en": "aspect", "ru": "аспект"}, {"en": "attempt", "ru": "попытка"}, {"en": "attention", "ru": "внимание"}, {"en": "attitude", "ru": "отношение"}, {"en": "audience", "ru": "аудитория"}, {"en": "balance", "ru": "баланс"}, {"en": "base", "ru": "основа"}, {"en": "basis", "ru": "база, основа"}, {"en": "behaviour", "ru": "поведение"}, {"en": "belief", "ru": "убеждение"}, {"en": "benefit", "ru": "выгода, польза"}, {"en": "bill", "ru": "счёт"}, {"en": "birth", "ru": "рождение"}, {"en": "board", "ru": "доска, совет"}, {"en": "body", "ru": "тело"}, {"en": "book", "ru": "книга"}, {"en": "bottom", "ru": "дно"}, {"en": "brain", "ru": "мозг"}, {"en": "brand", "ru": "бренд"}, {"en": "bread", "ru": "хлеб"}, {"en": "break", "ru": "перерыв, ломать"}, {"en": "breath", "ru": "дыхание"}, {"en": "budget", "ru": "бюджет"}, {"en": "business", "ru": "бизнес"}, {"en": "cabinet", "ru": "шкаф, кабинет (правительства)"}, {"en": "cake", "ru": "торт"}, {"en": "camera", "ru": "камера"}, {"en": "campaign", "ru": "кампания"}, {"en": "capacity", "ru": "вместимость, мощность"}, {"en": "capital", "ru": "капитал, столица"}, {"en": "card", "ru": "карта"}, {"en": "career", "ru": "карьера"}, {"en": "care", "ru": "забота"}, {"en": "case", "ru": "случай, дело"}, {"en": "cash", "ru": "наличные"}, {"en": "cat", "ru": "кот"}, {"en": "category", "ru": "категория"}, {"en": "cause", "ru": "причина"}, {"en": "cell", "ru": "клетка"}, {"en": "centre", "ru": "центр"}, {"en": "century", "ru": "век"}, {"en": "ceremony", "ru": "церемония"}, {"en": "challenge", "ru": "вызов"}, {"en": "chance", "ru": "шанс"}, {"en": "change", "ru": "изменение, менять"}, {"en": "charge", "ru": "заряд, обвинение, плата"}, {"en": "chart", "ru": "диаграмма, таблица"}, {"en": "check", "ru": "проверка, чек"}, {"en": "chemical", "ru": "химикат"}, {"en": "chemistry", "ru": "химия"}, {"en": "chest", "ru": "грудь, ящик"}, {"en": "chief", "ru": "глава, начальник"}, {"en": "choice", "ru": "выбор"}, {"en": "church", "ru": "церковь"}, {"en": "circle", "ru": "круг"}, {"en": "class", "ru": "класс"}, {"en": "climate", "ru": "климат"}, {"en": "clock", "ru": "часы (настенные)"}, {"en": "coat", "ru": "пальто"}, {"en": "coffee", "ru": "кофе"}, {"en": "column", "ru": "колонна, колонка"}, {"en": "combination", "ru": "комбинация"}, {"en": "command", "ru": "команда, приказ"}, {"en": "community", "ru": "сообщество"}, {"en": "company", "ru": "компания"}, {"en": "comparison", "ru": "сравнение"}, {"en": "competition", "ru": "соревнование"}, {"en": "computer", "ru": "компьютер"}, {"en": "concern", "ru": "забота, беспокойство"}, {"en": "condition", "ru": "состояние"}, {"en": "connection", "ru": "соединение"}, {"en": "consideration", "ru": "рассмотрение"}, {"en": "contact", "ru": "контакт"}, {"en": "context", "ru": "контекст"}, {"en": "control", "ru": "контроль"}, {"en": "conversation", "ru": "разговор"}, {"en": "cost", "ru": "стоимость"}, {"en": "council", "ru": "совет"}, {"en": "course", "ru": "курс"}, {"en": "court", "ru": "суд"}, {"en": "cover", "ru": "обложка, покрывать"}, {"en": "creation", "ru": "создание"}, {"en": "crime", "ru": "преступление"}, {"en": "crisis", "ru": "кризис"}, {"en": "culture", "ru": "культура"}, {"en": "current", "ru": "текущий"}, {"en": "data", "ru": "данные"}, {"en": "death", "ru": "смерть"}, {"en": "decision", "ru": "решение"}, {"en": "decrease", "ru": "уменьшение"}, {"en": "demand", "ru": "требование, спрос"}, {"en": "department", "ru": "отдел"}, {"en": "description", "ru": "описание"}, {"en": "desire", "ru": "желание"}, {"en": "design", "ru": "дизайн, проект"}, {"en": "detail", "ru": "деталь"}, {"en": "development", "ru": "развитие"}, {"en": "difference", "ru": "разница"}, {"en": "difficulty", "ru": "трудность"}, {"en": "direction", "ru": "направление"}, {"en": "discovery", "ru": "открытие"}, {"en": "discussion", "ru": "обсуждение"}, {"en": "disease", "ru": "болезнь"}, {"en": "display", "ru": "дисплей, показ"}, {"en": "distance", "ru": "расстояние"}, {"en": "distribution", "ru": "распределение"}, {"en": "document", "ru": "документ"}, {"en": "doubt", "ru": "сомнение"}, {"en": "draft", "ru": "черновик"}, {"en": "drama", "ru": "драма"}, {"en": "dream", "ru": "сон, мечта"}, {"en": "dress", "ru": "платье, одеваться"}, {"en": "drink", "ru": "напиток, пить"}, {"en": "drop", "ru": "капля, бросать"}, {"en": "drug", "ru": "лекарство, наркотик"}, {"en": "duty", "ru": "обязанность"}, {"en": "ear", "ru": "ухо"}, {"en": "edge", "ru": "край"}, {"en": "education", "ru": "образование"}, {"en": "effect", "ru": "эффект"}, {"en": "effort", "ru": "усилие"}, {"en": "election", "ru": "выборы"}, {"en": "element", "ru": "элемент"}, {"en": "energy", "ru": "энергия"}, {"en": "engine", "ru": "двигатель"}, {"en": "environment", "ru": "окружающая среда"}, {"en": "error", "ru": "ошибка"}, {"en": "event", "ru": "событие"}, {"en": "evidence", "ru": "доказательство"}, {"en": "example", "ru": "пример"}, {"en": "exchange", "ru": "обмен"}, {"en": "experience", "ru": "опыт"}, {"en": "experiment", "ru": "эксперимент"}, {"en": "explanation", "ru": "объяснение"}, {"en": "fact", "ru": "факт"}, {"en": "factor", "ru": "фактор"}, {"en": "failure", "ru": "неудача"}, {"en": "feature", "ru": "особенность"}, {"en": "feeling", "ru": "чувство"}, {"en": "field", "ru": "поле"}, {"en": "file", "ru": "файл"}, {"en": "film", "ru": "фильм"}, {"en": "finance", "ru": "финансы"}, {"en": "finding", "ru": "результат исследования"}, {"en": "finger", "ru": "палец"}, {"en": "finish", "ru": "завершать"}, {"en": "firm", "ru": "фирма"}, {"en": "fish", "ru": "рыба"}, {"en": "focus", "ru": "фокус, сосредоточение"}, {"en": "force", "ru": "сила"}, {"en": "form", "ru": "форма"}, {"en": "fortune", "ru": "удача, состояние"}, {"en": "foundation", "ru": "основание"}, {"en": "frame", "ru": "рама"}, {"en": "freedom", "ru": "свобода"}, {"en": "function", "ru": "функция"}, {"en": "fund", "ru": "фонд"}, {"en": "future", "ru": "будущее"}, {"en": "game", "ru": "игра"}, {"en": "gas", "ru": "газ"}, {"en": "gate", "ru": "ворота"}, {"en": "goal", "ru": "цель, гол"}, {"en": "government", "ru": "правительство"}, {"en": "grade", "ru": "оценка, класс"}, {"en": "grand", "ru": "великий, грандиозный"}, {"en": "grass", "ru": "трава"}, {"en": "group", "ru": "группа"}, {"en": "growth", "ru": "рост"}, {"en": "guide", "ru": "гид, руководство"}, {"en": "gun", "ru": "оружие, пистолет"}, {"en": "habit", "ru": "привычка"}, {"en": "health", "ru": "здоровье"}, {"en": "height", "ru": "высота"}, {"en": "help", "ru": "помощь"}, {"en": "hero", "ru": "герой"}, {"en": "history", "ru": "история"}, {"en": "hole", "ru": "дыра"}, {"en": "home", "ru": "дом (жилище)"}, {"en": "hope", "ru": "надежда"}, {"en": "horse", "ru": "лошадь"}, {"en": "hour", "ru": "час"}, {"en": "human", "ru": "человек, человеческий"}, {"en": "idea", "ru": "идея"}, {"en": "identity", "ru": "идентичность"}, {"en": "image", "ru": "образ"}, {"en": "impact", "ru": "воздействие"}, {"en": "importance", "ru": "важность"}, {"en": "income", "ru": "доход"}, {"en": "increase", "ru": "увеличение"}, {"en": "industry", "ru": "промышленность"}, {"en": "information", "ru": "информация"}, {"en": "injury", "ru": "травма"}, {"en": "inside", "ru": "внутри"}, {"en": "instance", "ru": "пример"}, {"en": "institution", "ru": "учреждение"}, {"en": "instruction", "ru": "инструкция"}, {"en": "insurance", "ru": "страхование"}, {"en": "interest", "ru": "интерес, процент"}, {"en": "interview", "ru": "интервью"}, {"en": "investment", "ru": "инвестиция"}, {"en": "item", "ru": "предмет, пункт"}, {"en": "job", "ru": "работа (должность)"}, {"en": "join", "ru": "присоединяться"}, {"en": "journey", "ru": "путешествие"}, {"en": "judgment", "ru": "суждение"}, {"en": "key", "ru": "ключ"}, {"en": "kid", "ru": "ребёнок"}, {"en": "king", "ru": "король"}, {"en": "kitchen", "ru": "кухня"}, {"en": "knowledge", "ru": "знание"}, {"en": "land", "ru": "земля, суша"}, {"en": "language", "ru": "язык"}, {"en": "law", "ru": "закон"}, {"en": "lead", "ru": "вести, лидировать"}, {"en": "leader", "ru": "лидер"}, {"en": "learning", "ru": "обучение"}, {"en": "letter", "ru": "письмо (корреспонденция), буква"}, {"en": "level", "ru": "уровень"}, {"en": "limit", "ru": "предел, ограничивать"}, {"en": "line", "ru": "линия"}, {"en": "link", "ru": "ссылка, связь"}, {"en": "list", "ru": "список"}, {"en": "literature", "ru": "литература"}, {"en": "living", "ru": "жизнь (образ жизни)"}, {"en": "loan", "ru": "кредит"}, {"en": "location", "ru": "местоположение"}, {"en": "loss", "ru": "потеря"}, {"en": "love", "ru": "любовь"}, {"en": "machine", "ru": "машина"}, {"en": "main", "ru": "главный"}, {"en": "maintenance", "ru": "обслуживание"}, {"en": "major", "ru": "основной"}, {"en": "management", "ru": "управление"}, {"en": "marriage", "ru": "брак"}, {"en": "material", "ru": "материал"}, {"en": "matter", "ru": "дело, вопрос"}, {"en": "meal", "ru": "приём пищи"}, {"en": "mean", "ru": "значить, средний"}, {"en": "measure", "ru": "измерять, мера"}, {"en": "member", "ru": "член"}, {"en": "memory", "ru": "память"}, {"en": "message", "ru": "сообщение"}, {"en": "method", "ru": "метод"}, {"en": "middle", "ru": "середина"}, {"en": "military", "ru": "военный"}, {"en": "milk", "ru": "молоко"}, {"en": "mind", "ru": "разум"}, {"en": "minute", "ru": "минута"}, {"en": "miss", "ru": "пропускать, скучать"}, {"en": "model", "ru": "модель"}, {"en": "motion", "ru": "движение"}, {"en": "movie", "ru": "фильм"}, {"en": "music", "ru": "музыка"}, {"en": "name", "ru": "имя"}, {"en": "nation", "ru": "нация"}, {"en": "natural", "ru": "естественный"}, {"en": "nature", "ru": "природа"}, {"en": "neck", "ru": "шея"}, {"en": "need", "ru": "нужда, нуждаться"}, {"en": "nerve", "ru": "нерв"}, {"en": "news", "ru": "новости"}, {"en": "noise", "ru": "шум"}, {"en": "north", "ru": "север"}, {"en": "nose", "ru": "нос"}, {"en": "note", "ru": "заметка, нота"}, {"en": "notice", "ru": "уведомление, замечать"}, {"en": "novel", "ru": "роман"}, {"en": "number", "ru": "число, номер"}, {"en": "object", "ru": "предмет, возражать"}, {"en": "objective", "ru": "цель"}, {"en": "occasion", "ru": "случай, повод"}, {"en": "ocean", "ru": "океан"}, {"en": "offer", "ru": "предложение, предлагать"}, {"en": "official", "ru": "официальный"}, {"en": "oil", "ru": "масло, нефть"}, {"en": "operation", "ru": "операция"}, {"en": "opinion", "ru": "мнение"}, {"en": "opportunity", "ru": "возможность"}, {"en": "order", "ru": "порядок, приказ, заказывать"}, {"en": "organization", "ru": "организация"}, {"en": "origin", "ru": "происхождение"}, {"en": "page", "ru": "страница"}, {"en": "pain", "ru": "боль"}, {"en": "painting", "ru": "картина, живопись"}, {"en": "paper", "ru": "бумага"}, {"en": "parent", "ru": "родитель"}, {"en": "part", "ru": "часть"}, {"en": "partner", "ru": "партнёр"}, {"en": "party", "ru": "вечеринка, партия"}, {"en": "pass", "ru": "проходить, пропуск"}, {"en": "past", "ru": "прошлое"}, {"en": "path", "ru": "путь, тропа"}, {"en": "pattern", "ru": "шаблон, узор"}, {"en": "payment", "ru": "платеж"}, {"en": "peace", "ru": "мир (отсутствие войны)"}, {"en": "pen", "ru": "ручка"}, {"en": "performance", "ru": "выступление, производительность"}, {"en": "period", "ru": "период"}, {"en": "phone", "ru": "телефон"}, {"en": "photo", "ru": "фотография"}, {"en": "picture", "ru": "картинка"}, {"en": "piece", "ru": "кусок"}, {"en": "plan", "ru": "план"}, {"en": "plant", "ru": "растение, завод"}, {"en": "play", "ru": "играть, пьеса"}, {"en": "player", "ru": "игрок"}, {"en": "point", "ru": "точка, смысл"}, {"en": "policy", "ru": "политика (правила)"}, {"en": "political", "ru": "политический"}, {"en": "pool", "ru": "бассейн"}, {"en": "position", "ru": "позиция"}, {"en": "possession", "ru": "владение"}, {"en": "possibility", "ru": "возможность"}, {"en": "power", "ru": "сила, власть"}, {"en": "practice", "ru": "практика"}, {"en": "preference", "ru": "предпочтение"}, {"en": "preparation", "ru": "подготовка"}, {"en": "presence", "ru": "присутствие"}, {"en": "present", "ru": "настоящее время, подарок, представлять"}, {"en": "press", "ru": "пресса, нажимать"}, {"en": "pressure", "ru": "давление"}, {"en": "price", "ru": "цена"}, {"en": "primary", "ru": "основной"}, {"en": "principle", "ru": "принцип"}, {"en": "print", "ru": "печатать, печать"}, {"en": "priority", "ru": "приоритет"}, {"en": "problem", "ru": "проблема"}, {"en": "procedure", "ru": "процедура"}, {"en": "process", "ru": "процесс"}, {"en": "product", "ru": "продукт"}, {"en": "production", "ru": "производство"}, {"en": "profile", "ru": "профиль"}, {"en": "program", "ru": "программа"}, {"en": "project", "ru": "проект"}, {"en": "promise", "ru": "обещание, обещать"}, {"en": "property", "ru": "имущество, собственность"}, {"en": "proportion", "ru": "пропорция"}, {"en": "proposal", "ru": "предложение"}, {"en": "protection", "ru": "защита"}, {"en": "protest", "ru": "протест"}, {"en": "provide", "ru": "предоставлять"}, {"en": "public", "ru": "общественный"}, {"en": "publication", "ru": "публикация"}, {"en": "pull", "ru": "тянуть"}, {"en": "purpose", "ru": "цель"}, {"en": "push", "ru": "толкать"}, {"en": "quality", "ru": "качество"}, {"en": "quarter", "ru": "четверть"}, {"en": "question", "ru": "вопрос"}, {"en": "quick", "ru": "быстрый"}, {"en": "quiet", "ru": "тихий"}, {"en": "radio", "ru": "радио"}, {"en": "range", "ru": "диапазон"}, {"en": "rate", "ru": "ставка, уровень"}, {"en": "reaction", "ru": "реакция"}, {"en": "reading", "ru": "чтение"}, {"en": "reason", "ru": "причина"}, {"en": "receive", "ru": "получать"}, {"en": "record", "ru": "запись, рекорд"}, {"en": "red", "ru": "красный"}, {"en": "region", "ru": "регион"}, {"en": "relationship", "ru": "отношения"}, {"en": "religion", "ru": "религия"}, {"en": "remain", "ru": "оставаться"}, {"en": "remember", "ru": "помнить"}, {"en": "report", "ru": "отчёт, сообщать"}, {"en": "require", "ru": "требовать"}, {"en": "research", "ru": "исследование"}, {"en": "respect", "ru": "уважение"}, {"en": "response", "ru": "ответ, реакция"}, {"en": "responsibility", "ru": "ответственность"}, {"en": "rest", "ru": "остаток, отдыхать"}, {"en": "result", "ru": "результат"}, {"en": "return", "ru": "возвращать, возвращение"}, {"en": "review", "ru": "обзор, пересматривать"}, {"en": "risk", "ru": "риск"}, {"en": "role", "ru": "роль"}, {"en": "room", "ru": "комната"}, {"en": "rule", "ru": "правило"}, {"en": "run", "ru": "бежать"}, {"en": "sale", "ru": "продажа"}, {"en": "salary", "ru": "зарплата"}, {"en": "save", "ru": "сохранять"}, {"en": "science", "ru": "наука"}, {"en": "score", "ru": "счёт, результат"}, {"en": "screen", "ru": "экран"}, {"en": "season", "ru": "сезон"}, {"en": "seat", "ru": "сиденье"}, {"en": "section", "ru": "раздел"}, {"en": "security", "ru": "безопасность"}, {"en": "seek", "ru": "искать"}, {"en": "selection", "ru": "выбор"}, {"en": "sense", "ru": "чувство"}, {"en": "series", "ru": "серия"}, {"en": "service", "ru": "услуга"}, {"en": "set", "ru": "набор, устанавливать"}, {"en": "several", "ru": "несколько"}, {"en": "sex", "ru": "пол (гендерный)"}, {"en": "shadow", "ru": "тень"}, {"en": "shake", "ru": "трясти"}, {"en": "share", "ru": "делить, доля"}, {"en": "sheet", "ru": "лист (бумаги)"}, {"en": "shelf", "ru": "полка"}, {"en": "ship", "ru": "корабль"}, {"en": "shirt", "ru": "рубашка"}, {"en": "shoe", "ru": "обувь"}, {"en": "shoulder", "ru": "плечо"}, {"en": "show", "ru": "показывать, шоу"}, {"en": "side", "ru": "сторона"}, {"en": "sign", "ru": "знак, подписывать"}, {"en": "signal", "ru": "сигнал"}, {"en": "since", "ru": "с (какого‑то момента)"}, {"en": "sing", "ru": "петь"}, {"en": "single", "ru": "одиночный"}, {"en": "sink", "ru": "раковина, тонуть"}, {"en": "sister", "ru": "сестра"}, {"en": "site", "ru": "место, сайт"}, {"en": "skill", "ru": "навык"}, {"en": "skin", "ru": "кожа"}, {"en": "sleep", "ru": "сон, спать"}, {"en": "slip", "ru": "скользить, промах"}, {"en": "smile", "ru": "улыбка, улыбаться"}, {"en": "smoke", "ru": "дым, курить"}, {"en": "society", "ru": "общество"}, {"en": "software", "ru": "программное обеспечение"}, {"en": "soil", "ru": "почва"}, {"en": "solution", "ru": "решение (проблемы)"}, {"en": "son", "ru": "сын"}, {"en": "song", "ru": "песня"}, {"en": "sort", "ru": "вид, сортировать"}, {"en": "sound", "ru": "звук"}, {"en": "source", "ru": "источник"}, {"en": "space", "ru": "пространство"}, {"en": "speech", "ru": "речь"}, {"en": "speed", "ru": "скорость"}, {"en": "spend", "ru": "тратить"}, {"en": "sport", "ru": "спорт"}, {"en": "spot", "ru": "место, пятно"}, {"en": "spring", "ru": "весна, пружина"}, {"en": "staff", "ru": "персонал"}, {"en": "stage", "ru": "этап, сцена"}, {"en": "stand", "ru": "стоять, стенд"}, {"en": "standard", "ru": "стандарт"}, {"en": "start", "ru": "начало, начинать"}, {"en": "state", "ru": "состояние, штат"}, {"en": "status", "ru": "статус"}, {"en": "stay", "ru": "оставаться"}, {"en": "step", "ru": "шаг"}, {"en": "stick", "ru": "палка, приклеивать"}, {"en": "stock", "ru": "запас, акции"}, {"en": "stone", "ru": "камень"}, {"en": "story", "ru": "история"}, {"en": "straight", "ru": "прямой"}, {"en": "strength", "ru": "сила"}, {"en": "stress", "ru": "стресс"}, {"en": "stretch", "ru": "тянуть, растяжка"}, {"en": "study", "ru": "изучать, исследование"}, {"en": "stuff", "ru": "вещи, материал"}, {"en": "style", "ru": "стиль"}, {"en": "subject", "ru": "предмет, тема"}, {"en": "success", "ru": "успех"}, {"en": "sudden", "ru": "внезапный"}, {"en": "suffer", "ru": "страдать"}, {"en": "sugar", "ru": "сахар"}, {"en": "suggest", "ru": "предлагать"}, {"en": "summer", "ru": "лето"}, {"en": "support", "ru": "поддерживать, поддержка"}, {"en": "suppose", "ru": "предполагать"}, {"en": "sure", "ru": "уверенный"}, {"en": "surface", "ru": "поверхность"}, {"en": "surprise", "ru": "сюрприз, удивлять"}, {"en": "surgery", "ru": "операция"}, {"en": "system", "ru": "система"}, {"en": "talk", "ru": "говорить, разговор"}, {"en": "tall", "ru": "высокий"}, {"en": "tax", "ru": "налог"}, {"en": "tea", "ru": "чай"}, {"en": "technology", "ru": "технология"}, {"en": "television", "ru": "телевидение"}, {"en": "tell", "ru": "рассказывать"}, {"en": "temperature", "ru": "температура"}, {"en": "term", "ru": "срок, термин"}, {"en": "test", "ru": "тест"}, {"en": "thank", "ru": "благодарить"}, {"en": "theater", "ru": "театр"}, {"en": "those", "ru": "те"}, {"en": "though", "ru": "хотя"}, {"en": "thought", "ru": "мысль"}, {"en": "thousand", "ru": "тысяча"}, {"en": "threat", "ru": "угроза"}, {"en": "three", "ru": "три"}, {"en": "through", "ru": "через, сквозь"}, {"en": "thus", "ru": "таким образом"}, {"en": "tiny", "ru": "крошечный"}, {"en": "today", "ru": "сегодня"}, {"en": "together", "ru": "вместе"}, {"en": "tonight", "ru": "сегодня вечером"}, {"en": "too", "ru": "тоже, слишком"}, {"en": "top", "ru": "верх, верхушка"}, {"en": "total", "ru": "общий, сумма"}, {"en": "touch", "ru": "касаться, прикосновение"}, {"en": "town", "ru": "город (небольшой)"}, {"en": "trade", "ru": "торговля"}, {"en": "traditional", "ru": "традиционный"}, {"en": "training", "ru": "обучение"}, {"en": "travel", "ru": "путешествовать"}, {"en": "tree", "ru": "дерево"}, {"en": "trial", "ru": "испытание"}, {"en": "trip", "ru": "путешествие (короткое)"}, {"en": "truth", "ru": "правда"}, {"en": "turn", "ru": "поворачивать, очередь"}, {"en": "tv", "ru": "телевизор"}, {"en": "type", "ru": "тип, печатать"}, {"en": "under", "ru": "под"}, {"en": "understand", "ru": "понимать"}, {"en": "unit", "ru": "единица, модуль"}, {"en": "university", "ru": "университет"}, {"en": "until", "ru": "до (какого‑то момента)"}, {"en": "upon", "ru": "на, по"}, {"en": "use", "ru": "использовать, польза"}, {"en": "usual", "ru": "обычный"}, {"en": "value", "ru": "ценность, значение"}, {"en": "various", "ru": "различный"}, {"en": "very", "ru": "очень"}, {"en": "view", "ru": "вид, взгляд"}, {"en": "village", "ru": "деревня"}, {"en": "voice", "ru": "голос"}, {"en": "wait", "ru": "ждать"}, {"en": "walk", "ru": "гулять, ходьба"}, {"en": "wall", "ru": "стена"}, {"en": "war", "ru": "война"}, {"en": "wash", "ru": "мыть"}, {"en": "watch", "ru": "смотреть, часы (наручные)"}, {"en": "weight", "ru": "вес"}, {"en": "west", "ru": "запад"}, {"en": "wheel", "ru": "колесо"}, {"en": "where", "ru": "где"}, {"en": "whether", "ru": "ли (союз)"}, {"en": "while", "ru": "пока, в то время как"}, {"en": "white", "ru": "белый"}, {"en": "why", "ru": "почему"}, {"en": "wife", "ru": "жена"}, {"en": "win", "ru": "побеждать"}, {"en": "without", "ru": "без"}, {"en": "woman", "ru": "женщина"}, {"en": "wonder", "ru": "интересоваться, чудо"}, {"en": "wood", "ru": "дерево (материал), лес"}, {"en": "word", "ru": "слово"}, {"en": "would", "ru": "бы (вспомогательный глагол)"}, {"en": "write", "ru": "писать"}, {"en": "yard", "ru": "двор"}, {"en": "yellow", "ru": "жёлтый"}, {"en": "zero", "ru": "ноль"}, {"en": "zone", "ru": "зона"}, {"en": "accident", "ru": "авария"}, {"en": "achieve", "ru": "достигать"}, {"en": "achievement", "ru": "достижение"}, {"en": "act", "ru": "действовать, акт"}, {"en": "active", "ru": "активный"}, {"en": "actual", "ru": "фактический"}, {"en": "adapt", "ru": "адаптироваться"}, {"en": "addition", "ru": "дополнение"}, {"en": "additional", "ru": "дополнительный"}, {"en": "address", "ru": "адрес, обращаться"}, {"en": "adequate", "ru": "достаточный, адекватный"}, {"en": "adjust", "ru": "регулировать"}, {"en": "administration", "ru": "администрация"}, {"en": "admire", "ru": "восхищаться"}, {"en": "admission", "ru": "приём, допуск"}, {"en": "adopt", "ru": "принимать, усыновлять"}, {"en": "adult", "ru": "взрослый"}, {"en": "advance", "ru": "продвигаться, прогресс"}, {"en": "advantage", "ru": "преимущество"}, {"en": "advertise", "ru": "рекламировать"}, {"en": "advice", "ru": "совет"}, {"en": "advise", "ru": "советовать"}, {"en": "affirm", "ru": "подтверждать"}, {"en": "agency", "ru": "агентство"}, {"en": "agent", "ru": "агент"}, {"en": "aggressive", "ru": "агрессивный"}, {"en": "aid", "ru": "помощь"}, {"en": "aim", "ru": "цель, стремиться"}, {"en": "allocate", "ru": "распределять"}, {"en": "allowance", "ru": "пособие, допуск"}, {"en": "ally", "ru": "союзник"}, {"en": "alter", "ru": "изменять"}, {"en": "alternative", "ru": "альтернатива"}, {"en": "altitude", "ru": "высота"}, {"en": "although", "ru": "хотя"}, {"en": "amaze", "ru": "поражать"}, {"en": "ambition", "ru": "амбиция"}, {"en": "ample", "ru": "обширный, достаточный"}, {"en": "analyze", "ru": "анализировать"}, {"en": "anchor", "ru": "якорь"}, {"en": "ancient", "ru": "древний"}, {"en": "angle", "ru": "угол"}, {"en": "announce", "ru": "объявлять"}, {"en": "annual", "ru": "годовой"}, {"en": "anonymous", "ru": "анонимный"}, {"en": "anticipate", "ru": "предвосхищать"}, {"en": "anxiety", "ru": "беспокойство"}, {"en": "anxious", "ru": "встревоженный"}, {"en": "apparent", "ru": "очевидный"}, {"en": "appeal", "ru": "обращение, апелляция"}, {"en": "appear", "ru": "появляться"}, {"en": "appliance", "ru": "прибор"}, {"en": "applicant", "ru": "заявитель"}, {"en": "appoint", "ru": "назначать"}, {"en": "appropriate", "ru": "подходящий"}, {"en": "approve", "ru": "одобрять"}, {"en": "approximate", "ru": "приблизительный"}, {"en": "argue", "ru": "спорить"}, {"en": "arise", "ru": "возникать"}, {"en": "arm", "ru": "рука, вооружать"}, {"en": "army", "ru": "армия"}, {"en": "arrange", "ru": "организовывать"}, {"en": "arrangement", "ru": "расположение, договорённость"}, {"en": "arrest", "ru": "арестовывать"}, {"en": "arrive", "ru": "прибывать"}, {"en": "assemble", "ru": "собирать"}, {"en": "assembly", "ru": "собрание, сборка"}, {"en": "assess", "ru": "оценивать"}, {"en": "assessment", "ru": "оценка"}, {"en": "asset", "ru": "актив"}, {"en": "assign", "ru": "назначать, присваивать"}, {"en": "assignment", "ru": "задание"}, {"en": "assist", "ru": "помогать"}, {"en": "assistance", "ru": "помощь"}, {"en": "associate", "ru": "ассоциировать, партнёр"}, {"en": "association", "ru": "ассоциация"}, {"en": "assume", "ru": "предполагать"}, {"en": "assurance", "ru": "гарантия"}, {"en": "assure", "ru": "убеждать"}, {"en": "astonish", "ru": "поражать"}, {"en": "attach", "ru": "прикреплять"}, {"en": "attack", "ru": "атаковать"}, {"en": "attend", "ru": "присутствовать, посещать"}, {"en": "attract", "ru": "привлекать"}, {"en": "attraction", "ru": "притяжение, достопримечательность"}, {"en": "attribute", "ru": "признак, атрибут"}, {"en": "author", "ru": "автор"}, {"en": "authority", "ru": "власть, авторитет"}, {"en": "automatic", "ru": "автоматический"}, {"en": "average", "ru": "средний"}, {"en": "avoid", "ru": "избегать"}, {"en": "aware", "ru": "осведомлённый"}, {"en": "awkward", "ru": "неловкий"}, {"en": "battle", "ru": "битва"}, {"en": "beam", "ru": "луч, балка"}, {"en": "bear", "ru": "нести, терпеть, медведь"}, {"en": "beautiful", "ru": "красивый"}, {"en": "become", "ru": "становиться"}, {"en": "bee", "ru": "пчела"}, {"en": "before", "ru": "до, прежде чем"}, {"en": "begin", "ru": "начинать"}, {"en": "behind", "ru": "за, позади"}, {"en": "believe", "ru": "верить"}, {"en": "bell", "ru": "колокол"}, {"en": "belong", "ru": "принадлежать"}, {"en": "below", "ru": "ниже"}, {"en": "bend", "ru": "гнуть, изгиб"}, {"en": "best", "ru": "лучший"}, {"en": "better", "ru": "лучше"}, {"en": "between", "ru": "между"}, {"en": "bird", "ru": "птица"}, {"en": "bit", "ru": "кусочек, немного"}, {"en": "black", "ru": "чёрный"}, {"en": "blade", "ru": "лезвие"}, {"en": "blood", "ru": "кровь"}, {"en": "blow", "ru": "дуть"}, {"en": "blue", "ru": "синий"}, {"en": "boat", "ru": "лодка"}, {"en": "bone", "ru": "кость"}, {"en": "border", "ru": "граница"}, {"en": "both", "ru": "оба"}, {"en": "bottle", "ru": "бутылка"}, {"en": "bowl", "ru": "миска"}, {"en": "box", "ru": "коробка"}, {"en": "boy", "ru": "мальчик"}, {"en": "branch", "ru": "ветка, филиал"}, {"en": "bring", "ru": "приносить"}, {"en": "broad", "ru": "широкий"}, {"en": "brother", "ru": "брат"}, {"en": "brow", "ru": "бровь"}, {"en": "brown", "ru": "коричневый"}, {"en": "build", "ru": "строить"}, {"en": "bull", "ru": "бык"}, {"en": "bullet", "ru": "пуля"}, {"en": "bunch", "ru": "связка, группа"}, {"en": "burn", "ru": "жечь"}, {"en": "burst", "ru": "взрываться"}, {"en": "button", "ru": "кнопка"}, {"en": "buy", "ru": "покупать"}, {"en": "cabin", "ru": "кабина, домик"}, {"en": "cable", "ru": "кабель"}, {"en": "calculate", "ru": "вычислять"}, {"en": "call", "ru": "звонить, называть"}, {"en": "camp", "ru": "лагерь"}, {"en": "canal", "ru": "канал"}, {"en": "cancel", "ru": "отменять"}, {"en": "cancer", "ru": "рак (болезнь)"}, {"en": "candidate", "ru": "кандидат"}, {"en": "castle", "ru": "замок"}, {"en": "catch", "ru": "ловить"}, {"en": "ceiling", "ru": "потолок"}, {"en": "celebrate", "ru": "праздновать"}, {"en": "central", "ru": "центральный"}, {"en": "certain", "ru": "определённый"}, {"en": "certificate", "ru": "сертификат"}, {"en": "chain", "ru": "цепь"}, {"en": "chamber", "ru": "камера, палата"}, {"en": "champion", "ru": "чемпион"}, {"en": "channel", "ru": "канал"}, {"en": "chapter", "ru": "глава"}, {"en": "character", "ru": "характер, персонаж"}, {"en": "chase", "ru": "преследовать"}, {"en": "cheap", "ru": "дешёвый"}, {"en": "cheer", "ru": "радоваться"}, {"en": "chicken", "ru": "курица"}, {"en": "chin", "ru": "подбородок"}, {"en": "chip", "ru": "чип, кусочек"}, {"en": "choose", "ru": "выбирать"}, {"en": "cigarette", "ru": "сигарета"}, {"en": "circumstance", "ru": "обстоятельство"}, {"en": "civil", "ru": "гражданский"}, {"en": "claim", "ru": "утверждать, претензия"}, {"en": "classic", "ru": "классический"}, {"en": "climb", "ru": "подниматься"}, {"en": "cloth", "ru": "ткань"}, {"en": "clothing", "ru": "одежда"}, {"en": "club", "ru": "клуб"}, {"en": "coal", "ru": "уголь"}, {"en": "coast", "ru": "побережье"}, {"en": "collect", "ru": "собирать"}, {"en": "collection", "ru": "коллекция"}, {"en": "college", "ru": "колледж"}, {"en": "combine", "ru": "объединять"}, {"en": "come", "ru": "приходить"}, {"en": "comment", "ru": "комментарий"}, {"en": "commercial", "ru": "коммерческий, реклама"}, {"en": "common", "ru": "обычный"}, {"en": "compare", "ru": "сравнивать"}, {"en": "compete", "ru": "соревноваться"}, {"en": "component", "ru": "компонент"}, {"en": "conclude", "ru": "заключать"}, {"en": "conclusion", "ru": "вывод"}, {"en": "conduct", "ru": "проводить, поведение"}, {"en": "conference", "ru": "конференция"}, {"en": "conflict", "ru": "конфликт"}, {"en": "confront", "ru": "противостоять"}, {"en": "connect", "ru": "соединять"}, {"en": "conscious", "ru": "сознательный"}, {"en": "consist", "ru": "состоять (из)"}, {"en": "constant", "ru": "постоянный"}, {"en": "container", "ru": "контейнер"}, {"en": "contemporary", "ru": "современный"}, {"en": "content", "ru": "содержание"}, {"en": "contest", "ru": "конкурс"}, {"en": "continue", "ru": "продолжать"}, {"en": "contract", "ru": "контракт"}, {"en": "contrast", "ru": "контраст"}, {"en": "contribute", "ru": "способствовать"}, {"en": "convert", "ru": "превращать"}, {"en": "convince", "ru": "убеждать"}, {"en": "cook", "ru": "готовить"}, {"en": "cookie", "ru": "печенье"}, {"en": "copper", "ru": "медь"}, {"en": "copy", "ru": "копировать, копия"}, {"en": "core", "ru": "ядро, суть"}, {"en": "corn", "ru": "кукуруза"}, {"en": "corner", "ru": "угол"}, {"en": "correct", "ru": "правильный, исправлять"}, {"en": "cotton", "ru": "хлопок"}, {"en": "couch", "ru": "диван"}, {"en": "count", "ru": "считать, счёт"}, {"en": "county", "ru": "округ"}, {"en": "couple", "ru": "пара"}, {"en": "cousin", "ru": "двоюродный брат/сестра"}, {"en": "cow", "ru": "корова"}, {"en": "crack", "ru": "трещина, ломать"}, {"en": "craft", "ru": "ремесло"}, {"en": "crash", "ru": "авария, разбиваться"}, {"en": "crawl", "ru": "ползать"}, {"en": "crazy", "ru": "сумасшедший"}, {"en": "create", "ru": "создавать"}, {"en": "creature", "ru": "создание, существо"}, {"en": "credit", "ru": "кредит"}, {"en": "criminal", "ru": "преступник"}, {"en": "critic", "ru": "критик"}, {"en": "critical", "ru": "критический"}, {"en": "criticism", "ru": "критика"}, {"en": "crowd", "ru": "толпа"}, {"en": "crown", "ru": "корона"}, {"en": "crucial", "ru": "решающий"}, {"en": "cry", "ru": "плакать"}, {"en": "cultural", "ru": "культурный"}, {"en": "cup", "ru": "чашка"}, {"en": "cure", "ru": "лечить, лекарство"}, {"en": "curve", "ru": "кривая, изгиб"}, {"en": "cycle", "ru": "цикл"}, {"en": "dad", "ru": "папа"}, {"en": "damage", "ru": "повреждать, ущерб"}, {"en": "dance", "ru": "танцевать"}, {"en": "danger", "ru": "опасность"}, {"en": "date", "ru": "дата, свидание"}, {"en": "daughter", "ru": "дочь"}, {"en": "dead", "ru": "мёртвый"}, {"en": "deal", "ru": "сделка, иметь дело"}, {"en": "dear", "ru": "дорогой"}, {"en": "defeat", "ru": "поражение, побеждать"}, {"en": "defend", "ru": "защищать"}, {"en": "degree", "ru": "градус, степень"}, {"en": "delay", "ru": "задерживать"}, {"en": "deliver", "ru": "доставлять"}, {"en": "demonstrate", "ru": "демонстрировать"}, {"en": "deny", "ru": "отрицать"}, {"en": "depend", "ru": "зависеть"}, {"en": "deposit", "ru": "депозит, вносить"}, {"en": "depth", "ru": "глубина"}, {"en": "describe", "ru": "описывать"}, {"en": "desert", "ru": "пустыня, покидать"}, {"en": "designer", "ru": "дизайнер"}, {"en": "despair", "ru": "отчаяние"}, {"en": "despite", "ru": "несмотря на"}, {"en": "destroy", "ru": "разрушать"}, {"en": "destruction", "ru": "разрушение"}, {"en": "detective", "ru": "детектив"}, {"en": "devil", "ru": "дьявол"}, {"en": "diary", "ru": "дневник"}, {"en": "dictionary", "ru": "словарь"}, {"en": "die", "ru": "умирать"}, {"en": "differ", "ru": "различаться"}, {"en": "dig", "ru": "копать"}, {"en": "digital", "ru": "цифровой"}, {"en": "dignity", "ru": "достоинство"}, {"en": "dinner", "ru": "ужин"}, {"en": "disability", "ru": "инвалидность"}, {"en": "disable", "ru": "отключать"}, {"en": "disadvantage", "ru": "недостаток"}, {"en": "disagree", "ru": "не соглашаться"}, {"en": "disappear", "ru": "исчезать"}, {"en": "disappointment", "ru": "разочарование"}, {"en": "disaster", "ru": "катастрофа"}, {"en": "discipline", "ru": "дисциплина"}, {"en": "discount", "ru": "скидка"}, {"en": "discover", "ru": "открывать"}, {"en": "discuss", "ru": "обсуждать"}, {"en": "dish", "ru": "блюдо"}, {"en": "dismiss", "ru": "отпускать, отклонять"}, {"en": "dive", "ru": "нырять"}, {"en": "diverse", "ru": "разнообразный"}, {"en": "diversity", "ru": "многообразие"}, {"en": "divide", "ru": "делить, разделять"}, {"en": "division", "ru": "деление, отдел"}, {"en": "divorce", "ru": "развод"}, {"en": "dog", "ru": "собака"}, {"en": "dollar", "ru": "доллар"}, {"en": "domestic", "ru": "домашний, внутренний"}, {"en": "dominant", "ru": "доминирующий, главный"}, {"en": "donate", "ru": "жертвовать, дарить"}, {"en": "donation", "ru": "пожертвование"}, {"en": "dot", "ru": "точка"}, {"en": "double", "ru": "двойной, удвоить"}, {"en": "down", "ru": "вниз, внизу"}, {"en": "download", "ru": "загружать (из сети)"}, {"en": "drag", "ru": "тащить, перетаскивать"}, {"en": "dramatic", "ru": "драматический, резкий"}, {"en": "draw", "ru": "рисовать, тянуть"}, {"en": "drawer", "ru": "выдвижной ящик"}, {"en": "drive", "ru": "водить, ехать"}, {"en": "due", "ru": "должный, обусловленный"}, {"en": "dull", "ru": "скучный, тусклый"}, {"en": "during", "ru": "во время, в течение"}, {"en": "dust", "ru": "пыль"}, {"en": "each", "ru": "каждый"}, {"en": "early", "ru": "ранний"}, {"en": "earn", "ru": "зарабатывать"}, {"en": "earth", "ru": "земля (планета, почва)"}, {"en": "ease", "ru": "лёгкость, облегчать"}, {"en": "eat", "ru": "есть, питаться"}, {"en": "economic", "ru": "экономический"}, {"en": "economy", "ru": "экономика"}, {"en": "educational", "ru": "образовательный"}, {"en": "effective", "ru": "эффективный"}, {"en": "egg", "ru": "яйцо"}, {"en": "eight", "ru": "восемь"}, {"en": "either", "ru": "либо, также (в отрицаниях)"}, {"en": "elder", "ru": "старший (по возрасту)"}, {"en": "elect", "ru": "избирать"}, {"en": "electric", "ru": "электрический"}, {"en": "electricity", "ru": "электричество"}, {"en": "elementary", "ru": "элементарный"}, {"en": "eliminate", "ru": "устранять"}, {"en": "else", "ru": "ещё, иначе"}, {"en": "email", "ru": "электронная почта"}, {"en": "emergency", "ru": "чрезвычайная ситуация"}, {"en": "emotion", "ru": "эмоция"}, {"en": "emotional", "ru": "эмоциональный"}, {"en": "employ", "ru": "нанимать на работу"}, {"en": "enable", "ru": "давать возможность"}, {"en": "enemy", "ru": "враг"}, {"en": "ensure", "ru": "обеспечивать"}, {"en": "enter", "ru": "входить"}, {"en": "enterprise", "ru": "предприятие"}, {"en": "entire", "ru": "целый, полный"}, {"en": "environmental", "ru": "экологический"}, {"en": "equal", "ru": "равный"}, {"en": "equation", "ru": "уравнение"}, {"en": "equipment", "ru": "оборудование"}, {"en": "escape", "ru": "сбегать, побег"}, {"en": "especially", "ru": "особенно"}, {"en": "essay", "ru": "эссе, сочинение"}, {"en": "essential", "ru": "существенный, необходимый"}, {"en": "establish", "ru": "устанавливать"}, {"en": "estate", "ru": "имущество, недвижимость"}, {"en": "estimate", "ru": "оценивать, оценка"}, {"en": "eventually", "ru": "в конечном итоге"}, {"en": "ever", "ru": "когда‑либо"}, {"en": "every", "ru": "каждый"}, {"en": "everybody", "ru": "каждый, все"}, {"en": "everyday", "ru": "повседневный"}, {"en": "everything", "ru": "всё"}, {"en": "everywhere", "ru": "везде"}, {"en": "exact", "ru": "точный"}, {"en": "examine", "ru": "исследовать, осматривать"}, {"en": "exist", "ru": "существовать"}, {"en": "exit", "ru": "выход"}, {"en": "expand", "ru": "расширять"}, {"en": "expectation", "ru": "ожидание"}, {"en": "expense", "ru": "расход, издержки"}, {"en": "expensive", "ru": "дорогой"}, {"en": "explain", "ru": "объяснять"}, {"en": "explicit", "ru": "явный, точный"}, {"en": "express", "ru": "выражать, экспресс"}, {"en": "expression", "ru": "выражение"}, {"en": "extend", "ru": "расширять, продлевать"}, {"en": "extent", "ru": "степень, объём"}, {"en": "external", "ru": "внешний"}, {"en": "extra", "ru": "дополнительный"}, {"en": "extreme", "ru": "крайний, экстремальный"}, {"en": "fail", "ru": "терпеть неудачу"}, {"en": "fair", "ru": "справедливый, ярмарка"}, {"en": "faith", "ru": "вера"}, {"en": "fall", "ru": "падать, осень"}, {"en": "famous", "ru": "известный"}, {"en": "fan", "ru": "болельщик, вентилятор"}, {"en": "fancy", "ru": "фантазия, изысканный"}, {"en": "far", "ru": "далеко"}, {"en": "fashion", "ru": "мода"}, {"en": "fat", "ru": "толстый, жир"}, {"en": "fault", "ru": "ошибка, вина"}, {"en": "favour", "ru": "одобрение, услуга"}, {"en": "fear", "ru": "страх"}, {"en": "federal", "ru": "федеральный"}, {"en": "fee", "ru": "плата, взнос"}, {"en": "feel", "ru": "чувствовать"}, {"en": "female", "ru": "женский"}, {"en": "few", "ru": "несколько, мало"}, {"en": "fight", "ru": "драться, борьба"}, {"en": "figure", "ru": "фигура, цифра"}, {"en": "fill", "ru": "заполнять"}, {"en": "final", "ru": "финальный, окончательный"}, {"en": "fine", "ru": "штраф, хороший"}, {"en": "fit", "ru": "подходить, соответствовать"}, {"en": "five", "ru": "пять"}, {"en": "fix", "ru": "чинить, фиксировать"}, {"en": "flat", "ru": "квартира, плоский"}, {"en": "floor", "ru": "пол, этаж"}, {"en": "flow", "ru": "течение, течь"}, {"en": "flower", "ru": "цветок"}, {"en": "fly", "ru": "летать"}, {"en": "follow", "ru": "следовать"}, {"en": "former", "ru": "прежний"}, {"en": "forth", "ru": "вперёд"}, {"en": "forward", "ru": "вперёд"}, {"en": "found", "ru": "основывать"}, {"en": "fresh", "ru": "свежий"}, {"en": "front", "ru": "передняя часть"}, {"en": "fruit", "ru": "фрукт"}, {"en": "fuel", "ru": "топливо"}, {"en": "fun", "ru": "веселье"}, {"en": "hello", "ru": "привет, здравствуйте"}, {"en": "hi", "ru": "привет"}, {"en": "goodbye", "ru": "до свидания"}, {"en": "bye", "ru": "пока"}, {"en": "please", "ru": "пожалуйста"}, {"en": "thanks", "ru": "спасибо"}, {"en": "thank you", "ru": "спасибо вам"}, {"en": "yes", "ru": "да"}, {"en": "yeah", "ru": "ага, да"}, {"en": "nope", "ru": "неа"}, {"en": "okay", "ru": "хорошо, ладно"}, {"en": "alright", "ru": "ладно, нормально"}, {"en": "of course", "ru": "конечно, разумеется"}, {"en": "excuse me", "ru": "извините"}, {"en": "no problem", "ru": "без проблем"}, {"en": "welcome", "ru": "пожалуйста (в ответ на спасибо), добро пожаловать"}, {"en": "maybe", "ru": "может быть"}, {"en": "perhaps", "ru": "возможно"}, {"en": "probably", "ru": "вероятно"}, {"en": "definitely", "ru": "точно, определённо"}, {"en": "certainly", "ru": "безусловно"}, {"en": "actually", "ru": "на самом деле"}, {"en": "really", "ru": "действительно"}, {"en": "exactly", "ru": "именно, точно"}, {"en": "seriously", "ru": "серьёзно"}, {"en": "totally", "ru": "полностью, абсолютно"}, {"en": "obviously", "ru": "очевидно"}, {"en": "apparently", "ru": "видимо, по-видимому"}, {"en": "anyway", "ru": "в любом случае, кстати"}, {"en": "anyhow", "ru": "как бы то ни было"}, {"en": "nevertheless", "ru": "тем не менее"}, {"en": "however", "ru": "однако"}, {"en": "therefore", "ru": "поэтому, следовательно"}, {"en": "so", "ru": "так, итак"}, {"en": "by the way", "ru": "кстати"}, {"en": "as well", "ru": "также, тоже"}, {"en": "neither", "ru": "ни тот ни этот"}, {"en": "instead", "ru": "вместо"}, {"en": "mainly", "ru": "главным образом"}, {"en": "usually", "ru": "обычно"}, {"en": "normally", "ru": "как правило"}, {"en": "generally", "ru": "в общем"}, {"en": "sometimes", "ru": "иногда"}, {"en": "often", "ru": "часто"}, {"en": "rarely", "ru": "редко"}, {"en": "never", "ru": "никогда"}, {"en": "always", "ru": "всегда"}, {"en": "again", "ru": "снова, опять"}, {"en": "once", "ru": "один раз, когда-то"}, {"en": "now", "ru": "сейчас"}, {"en": "right now", "ru": "прямо сейчас"}, {"en": "later", "ru": "позже"}, {"en": "soon", "ru": "скоро"}, {"en": "late", "ru": "поздно"}, {"en": "yet", "ru": "ещё (в вопросах/отрицаниях)"}, {"en": "already", "ru": "уже"}, {"en": "just now", "ru": "только что"}, {"en": "tomorrow", "ru": "завтра"}, {"en": "yesterday", "ru": "вчера"}, {"en": "monday", "ru": "понедельник"}, {"en": "tuesday", "ru": "вторник"}, {"en": "wednesday", "ru": "среда"}, {"en": "thursday", "ru": "четверг"}, {"en": "friday", "ru": "пятница"}, {"en": "saturday", "ru": "субббота"}, {"en": "sunday", "ru": "воскресенье"}, {"en": "weekend", "ru": "выходные"}, {"en": "must", "ru": "должен (обязан)"}, {"en": "should", "ru": "следует, должен бы"}, {"en": "may", "ru": "могу (разрешение), может (вероятность)"}, {"en": "might", "ru": "мог бы (вероятность)"}, {"en": "have to", "ru": "вынужден, должен"}, {"en": "let's", "ru": "давай(те)"}, {"en": "let me", "ru": "позволь мне, дай мне"}, {"en": "i'd like", "ru": "я хотел бы"}, {"en": "i want", "ru": "я хочу"}, {"en": "i think", "ru": "я думаю"}, {"en": "i mean", "ru": "я имею в виду"}, {"en": "i guess", "ru": "я думаю, наверное"}, {"en": "i'm not sure", "ru": "я не уверен"}, {"en": "i agree", "ru": "я согласен"}, {"en": "i disagree", "ru": "я не согласен"}, {"en": "it depends", "ru": "зависит (от обстоятельств)"}, {"en": "it doesn't matter", "ru": "это не важно"}, {"en": "it's okay", "ru": "всё нормально"}, {"en": "never mind", "ru": "ничего, забудь"}, {"en": "take care", "ru": "береги себя"}, {"en": "see you", "ru": "увидимся"}, {"en": "talk to you later", "ru": "поговорим позже"}, {"en": "nice to meet you", "ru": "приятно познакомиться"}, {"en": "how are you", "ru": "как ты, как дела"}, {"en": "how's it going", "ru": "как оно, как дела"}, {"en": "what's up", "ru": "как дела, что нового"}, {"en": "what's wrong", "ru": "что не так"}, {"en": "what happened", "ru": "что случилось"}, {"en": "tell me", "ru": "скажи мне"}, {"en": "ask", "ru": "спрашивать"}, {"en": "reply", "ru": "отвечать (письменно)"}, {"en": "speak", "ru": "говорить (на языке)"}, {"en": "mention", "ru": "упоминать"}, {"en": "listen", "ru": "слушать"}, {"en": "hear", "ru": "слышать"}, {"en": "repeat", "ru": "повторить"}, {"en": "agree", "ru": "соглашаться"}, {"en": "apologize", "ru": "извиняться"}, {"en": "forgive", "ru": "прощать"}, {"en": "lie", "ru": "лгать"}, {"en": "complain", "ru": "жаловаться"}, {"en": "recommend", "ru": "рекомендовать"}, {"en": "warn", "ru": "предупреждать"}, {"en": "remind", "ru": "напоминать"}, {"en": "invite", "ru": "приглашать"}, {"en": "greet", "ru": "приветствовать"}, {"en": "introduce", "ru": "знакомить, представлять"}, {"en": "text", "ru": "писать сообщение (смс)"}, {"en": "text message", "ru": "текстовое сообщение"}, {"en": "phone number", "ru": "номер телефона"}, {"en": "email address", "ru": "адрес электронной почты"}, {"en": "surname", "ru": "фамилия"}, {"en": "age", "ru": "возраст"}, {"en": "birthday", "ru": "день рождения"}, {"en": "married", "ru": "женатый, замужняя"}, {"en": "divorced", "ru": "разведённый"}, {"en": "sell", "ru": "продавать"}, {"en": "pay", "ru": "платить"}, {"en": "receipt", "ru": "чек, квитанция"}, {"en": "hurry", "ru": "торопиться"}, {"en": "relax", "ru": "расслабиться"}, {"en": "wake up", "ru": "проснуться"}, {"en": "get up", "ru": "встать"}, {"en": "go out", "ru": "выходить"}, {"en": "come back", "ru": "вернуться"}, {"en": "go home", "ru": "идти домой"}, {"en": "leave", "ru": "уходить, оставлять"}, {"en": "move", "ru": "двигаться, переезжать"}, {"en": "turn on", "ru": "включить"}, {"en": "turn off", "ru": "выключить"}, {"en": "close", "ru": "закрыть"}, {"en": "battery", "ru": "батарея"}, {"en": "plug", "ru": "вилка, штекер"}, {"en": "wifi", "ru": "вайфай"}, {"en": "internet", "ru": "интернет"}, {"en": "weather", "ru": "погода"}, {"en": "sunny", "ru": "солнечно"}, {"en": "cloudy", "ru": "облачно"}, {"en": "rainy", "ru": "дождливо"}, {"en": "windy", "ru": "ветрено"}, {"en": "forecast", "ru": "прогноз"}, {"en": "nearby", "ru": "рядом, недалеко"}, {"en": "far away", "ru": "далеко"}, {"en": "straight ahead", "ru": "прямо"}, {"en": "turn left", "ru": "повернуть налево"}, {"en": "turn right", "ru": "повернуть направо"}, {"en": "directions", "ru": "указания (маршрут)"}, {"en": "map", "ru": "карта (географическая)"}, {"en": "gas station", "ru": "заправка"}, {"en": "parking", "ru": "парковка"}, {"en": "traffic", "ru": "движение, пробка"}, {"en": "license", "ru": "лицензия, права"}, {"en": "appointment", "ru": "встреча, приём"}, {"en": "meeting", "ru": "встреча"}, {"en": "schedule", "ru": "расписание"}, {"en": "deadline", "ru": "дедлайн, срок"}, {"en": "shift", "ru": "смена (рабочая)"}, {"en": "overtime", "ru": "сверхурочные"}, {"en": "lunch", "ru": "обед"}, {"en": "paycheck", "ru": "зарплатный чек"}, {"en": "invoice", "ru": "счёт-фактура"}, {"en": "paperwork", "ru": "документация"}, {"en": "signature", "ru": "подпись"}, {"en": "original", "ru": "оригинал"}, {"en": "wait a minute", "ru": "подожди минутку"}, {"en": "one moment", "ru": "один момент"}, {"en": "hold on", "ru": "подожди"}, {"en": "come here", "ru": "иди сюда"}, {"en": "go away", "ru": "уходи"}, {"en": "watch out", "ru": "осторожно"}, {"en": "be careful", "ru": "будь осторожен"}, {"en": "good luck", "ru": "удачи"}, {"en": "congratulations", "ru": "поздравляю"}, {"en": "happy birthday", "ru": "с днём рождения"}, {"en": "cheers", "ru": "твоё здоровье, ура"}, {"en": "enjoy", "ru": "наслаждаться"}, {"en": "trust", "ru": "доверять"}, {"en": "worry", "ru": "волноваться"}, {"en": "relieved", "ru": "облегчение, успокоиться"}, {"en": "ashamed", "ru": "стыдиться"}, {"en": "embarrassed", "ru": "смущённый"}, {"en": "confused", "ru": "запутавшийся"}, {"en": "surprised", "ru": "удивлённый"}, {"en": "disappointed", "ru": "разочарованный"}, {"en": "annoyed", "ru": "раздражённый"}, {"en": "upset", "ru": "расстроенный"}, {"en": "exhausted", "ru": "изнурённый"}, {"en": "comfortable", "ru": "удобный"}, {"en": "uncomfortable", "ru": "неудобный"}];
+
+let order = [];
+let pos = 0;
+let correctCount = 0;
+let wrongCount = 0;
+let direction = 'en2ru'; // 'en2ru' = английское слово -> русский перевод; 'ru2en' = русский перевод -> английское слово
+let awaitingNext = false;
+
+// continuous voice loop state
+let continuousMode = false;
+let isSpeaking = false;
+let isListening = false;
+let restartTimer = null;
+
+const promptLabelEl = document.getElementById('prompt-label');
+const promptTextEl = document.getElementById('prompt-text');
+const feedbackEl = document.getElementById('feedback');
+const inputEl = document.getElementById('answer-input');
+const submitBtn = document.getElementById('submit-btn');
+const skipBtn = document.getElementById('skip-btn');
+const restartBtn = document.getElementById('restart-btn');
+const speakBtn = document.getElementById('speak-btn');
+const segEn2Ru = document.getElementById('seg-en2ru');
+const segRu2En = document.getElementById('seg-ru2en');
+const progressFill = document.getElementById('progress-fill');
+const statPos = document.getElementById('stat-pos');
+const statTotal = document.getElementById('stat-total');
+const statCorrect = document.getElementById('stat-correct');
+const statWrong = document.getElementById('stat-wrong');
+const toastEl = document.getElementById('toast');
+const autoToggle = document.getElementById('auto-toggle');
+const autoToggleLabel = document.getElementById('auto-toggle-label');
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function initOrder() {
+  order = shuffle([...Array(VOCAB.length).keys()]);
+  pos = 0;
+  correctCount = 0;
+  wrongCount = 0;
+}
+
+function current() {
+  return VOCAB[order[pos]];
+}
+
+function stripParens(s) {
+  return s.replace(/\([^)]*\)/g, '').replace(/[«»]/g, '');
+}
+
+function normalize(s) {
+  return s.toLowerCase()
+    .replace(/[.,!?;:"'’ʼ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp = [];
+  for (let i = 0; i <= m; i++) dp.push(new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = a[i-1] === b[j-1]
+        ? dp[i-1][j-1]
+        : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+    }
+  }
+  return dp[m][n];
+}
+
+function acceptedAnswers(entry) {
+  if (direction === 'en2ru') {
+    return stripParens(entry.ru)
+      .split(/[,/]/)
+      .map(normalize)
+      .filter(Boolean);
+  } else {
+    return [normalize(entry.en)];
+  }
+}
+
+function isCorrect(userInput, entry) {
+  const ans = normalize(userInput);
+  if (!ans) return false;
+  const accepted = acceptedAnswers(entry);
+  for (const a of accepted) {
+    if (!a) continue;
+    if (a === ans) return true;
+    const threshold = a.length >= 6 ? 2 : (a.length >= 4 ? 1 : 0);
+    if (levenshtein(ans, a) <= threshold) return true;
+  }
+  return false;
+}
+
+function speak(text, lang, onDone) {
+  if (!('speechSynthesis' in window)) { if (onDone) onDone(); return; }
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = 0.92;
+    isSpeaking = true;
+    updateAutoUI();
+    u.onend = () => { isSpeaking = false; updateAutoUI(); if (onDone) onDone(); };
+    u.onerror = () => { isSpeaking = false; updateAutoUI(); if (onDone) onDone(); };
+    window.speechSynthesis.speak(u);
+  } catch (e) {
+    isSpeaking = false;
+    if (onDone) onDone();
+  }
+}
+
+function speakCurrent(onDone) {
+  const entry = current();
+  if (direction === 'en2ru') {
+    speak(entry.en, 'en-US', onDone);
+  } else {
+    const first = stripParens(entry.ru).split(/[,/]/)[0].trim();
+    speak(first, 'ru-RU', onDone);
+  }
+}
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  setTimeout(() => toastEl.classList.remove('show'), 3000);
+}
+
+function clearFeedback() {
+  feedbackEl.className = 'feedback';
+  feedbackEl.textContent = '';
+}
+
+function showFeedback(correct, entry) {
+  feedbackEl.classList.remove('good', 'bad');
+  feedbackEl.classList.add('show');
+  if (correct) {
+    feedbackEl.classList.add('good');
+    feedbackEl.textContent = '✅ Верно!';
+  } else {
+    feedbackEl.classList.add('bad');
+    const correctAnswer = direction === 'en2ru'
+      ? stripParens(entry.ru).trim()
+      : entry.en;
+    feedbackEl.textContent = '❌ Правильный ответ: ' + correctAnswer;
+  }
+}
+
+function updateStats() {
+  statPos.textContent = pos + 1;
+  statTotal.textContent = VOCAB.length;
+  statCorrect.textContent = correctCount;
+  statWrong.textContent = wrongCount;
+  progressFill.style.width = ((pos) / VOCAB.length * 100).toFixed(2) + '%';
+}
+
+function render() {
+  const entry = current();
+  if (direction === 'en2ru') {
+    promptLabelEl.textContent = 'English word — переведи на русский';
+    promptTextEl.textContent = entry.en;
+    inputEl.placeholder = 'Введите перевод на русском...';
+    segEn2Ru.classList.add('active');
+    segRu2En.classList.remove('active');
+  } else {
+    promptLabelEl.textContent = 'Русское слово — переведи на английский';
+    promptTextEl.textContent = stripParens(entry.ru).trim();
+    inputEl.placeholder = 'Type the translation in English...';
+    segRu2En.classList.add('active');
+    segEn2Ru.classList.remove('active');
+  }
+  clearFeedback();
+  inputEl.value = '';
+  updateStats();
+}
+
+function advance() {
+  pos++;
+  if (pos >= order.length) {
+    showToast('Круг пройден! ' + correctCount + ' из ' + VOCAB.length + ' правильно. Начинаем новый круг.');
+    order = shuffle([...Array(VOCAB.length).keys()]);
+    pos = 0;
+    correctCount = 0;
+    wrongCount = 0;
+  }
+  render();
+}
+
+function nextWord() {
+  awaitingNext = false;
+  advance();
+  inputEl.focus();
+  if (continuousMode) {
+    speakCurrent(maybeStartListening);
+  } else {
+    speakCurrent();
+  }
+}
+
+function handleAnswer(text) {
+  if (awaitingNext) return;
+  if (!text || !text.trim()) {
+    if (continuousMode) scheduleRestart();
+    return;
+  }
+  const entry = current();
+  if (isCorrect(text, entry)) {
+    correctCount++;
+    showFeedback(true, entry);
+    awaitingNext = true;
+    updateStats();
+    setTimeout(nextWord, 900);
+  } else {
+    wrongCount++;
+    showFeedback(false, entry);
+    updateStats();
+    if (continuousMode) scheduleRestart();
+  }
+}
+
+function submitAnswer() {
+  handleAnswer(inputEl.value);
+}
+
+submitBtn.addEventListener('click', submitAnswer);
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') submitAnswer();
+});
+
+skipBtn.addEventListener('click', () => {
+  if (awaitingNext) return;
+  nextWord();
+});
+
+restartBtn.addEventListener('click', () => {
+  initOrder();
+  render();
+  if (continuousMode) speakCurrent(maybeStartListening);
+  else speakCurrent();
+});
+
+speakBtn.addEventListener('click', () => speakCurrent());
+
+segEn2Ru.addEventListener('click', () => {
+  if (direction !== 'en2ru') {
+    direction = 'en2ru';
+    render();
+    if (continuousMode) speakCurrent(maybeStartListening);
+    else speakCurrent();
+  }
+});
+segRu2En.addEventListener('click', () => {
+  if (direction !== 'ru2en') {
+    direction = 'ru2en';
+    render();
+    if (continuousMode) speakCurrent(maybeStartListening);
+    else speakCurrent();
+  }
+});
+
+// ===== Speech recognition (continuous auto-listen) =====
+const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+if (SpeechRecognitionImpl) {
+  recognition = new SpeechRecognitionImpl();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (e) => {
+    const transcript = e.results[0][0].transcript;
+    inputEl.value = transcript;
+    handleAnswer(transcript);
+  };
+
+  recognition.onerror = (e) => {
+    isListening = false;
+    updateAutoUI();
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      continuousMode = false;
+      updateAutoUI();
+      showToast('Доступ к микрофону запрещён. Разрешите микрофон для этого сайта в настройках браузера и включите автослушание снова.');
+    }
+    // other errors (no-speech, aborted, network) handled via onend -> restart
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    updateAutoUI();
+    if (continuousMode) scheduleRestart();
+  };
+} else {
+  autoToggle.disabled = true;
+  autoToggleLabel.textContent = '🎙️ Автослушание недоступно в этом браузере';
+}
+
+function scheduleRestart() {
+  if (restartTimer) clearTimeout(restartTimer);
+  restartTimer = setTimeout(() => {
+    if (continuousMode && !isSpeaking && !isListening) startRecognition();
+  }, 600);
+}
+
+function startRecognition() {
+  if (!recognition || isListening || isSpeaking) return;
+  recognition.lang = direction === 'en2ru' ? 'ru-RU' : 'en-US';
+  try {
+    isListening = true;
+    updateAutoUI();
+    recognition.start();
+  } catch (e) {
+    isListening = false;
+    updateAutoUI();
+    scheduleRestart();
+  }
+}
+
+function maybeStartListening() {
+  if (continuousMode && !isSpeaking && !isListening) {
+    startRecognition();
+  }
+}
+
+function updateAutoUI() {
+  autoToggle.classList.remove('on', 'listening', 'speaking');
+  if (!continuousMode) {
+    autoToggleLabel.textContent = '🎙️ Автослушание: ВЫКЛ';
+    return;
+  }
+  if (isSpeaking) {
+    autoToggle.classList.add('on', 'speaking');
+    autoToggleLabel.textContent = '🔊 Говорю слово...';
+  } else if (isListening) {
+    autoToggle.classList.add('on', 'listening');
+    autoToggleLabel.textContent = '🎙️ Слушаю твой ответ...';
+  } else {
+    autoToggle.classList.add('on');
+    autoToggleLabel.textContent = '🎙️ Автослушание: ВКЛ';
+  }
+}
+
+autoToggle.addEventListener('click', () => {
+  if (!recognition) return;
+  continuousMode = !continuousMode;
+  if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+  if (continuousMode) {
+    updateAutoUI();
+    speakCurrent(maybeStartListening);
+  } else {
+    if (recognition) {
+      try { recognition.abort(); } catch (e) {}
+    }
+    window.speechSynthesis.cancel();
+    isListening = false;
+    isSpeaking = false;
+    updateAutoUI();
+  }
+});
+
+// init
+initOrder();
+render();
+updateAutoUI();
+setTimeout(() => speakCurrent(), 400);
+</script>
+</body>
+</html>
